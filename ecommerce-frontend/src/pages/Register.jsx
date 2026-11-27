@@ -5,8 +5,9 @@ import TurnstileWidget from '../components/TurnstileWidget';
 
 const TURNSTILE_ON = Boolean(import.meta.env.VITE_TURNSTILE_SITE_KEY);
 
-function Register({ onAuth }) {
-    const [name, setName] = useState('');
+function Register() {
+    const [firstName, setFirstName] = useState('');
+    const [surname, setSurname] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
@@ -19,8 +20,8 @@ function Register({ onAuth }) {
         e.preventDefault();
         setError('');
 
-        if (!name.trim()) {
-            setError('Please enter your name.');
+        if (!firstName.trim() || !surname.trim()) {
+            setError('Please enter your first name and surname.');
             return;
         }
         if (password.length < 8 || password.length > 72) {
@@ -38,7 +39,8 @@ function Register({ onAuth }) {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    name: name.trim(),
+                    firstName: firstName.trim(),
+                    surname: surname.trim(),
                     email: email.trim(),
                     password,
                     turnstileToken,
@@ -67,13 +69,24 @@ function Register({ onAuth }) {
             <div className="auth-card">
                 <h2>Create your account</h2>
                 <form onSubmit={handleSubmit} className="auth-form">
-                    <input
-                        placeholder="Name"
-                        autoComplete="name"
-                        required
-                        value={name}
-                        onChange={e => setName(e.target.value)}
-                    />
+                    <div className="name-row">
+                        <input
+                            placeholder="First name"
+                            autoComplete="given-name"
+                            required
+                            maxLength={50}
+                            value={firstName}
+                            onChange={e => setFirstName(e.target.value)}
+                        />
+                        <input
+                            placeholder="Surname"
+                            autoComplete="family-name"
+                            required
+                            maxLength={50}
+                            value={surname}
+                            onChange={e => setSurname(e.target.value)}
+                        />
+                    </div>
                     <input
                         type="email"
                         placeholder="Email"

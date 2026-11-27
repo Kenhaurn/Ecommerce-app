@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { API_URL } from '../config';
 
 function Login({ onAuth }) {
@@ -8,6 +8,8 @@ function Login({ onAuth }) {
     const [error, setError] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const navigate = useNavigate();
+    const location = useLocation();
+    const notice = location.state && location.state.notice;
 
     async function handleSubmit(e) {
         e.preventDefault();
@@ -54,6 +56,7 @@ function Login({ onAuth }) {
         <div className="auth-wrap">
             <div className="auth-card">
                 <h2>Welcome back</h2>
+                {notice && <p className="auth-notice">{notice}</p>}
                 <form onSubmit={handleSubmit} className="auth-form">
                     <input
                         type="email"
@@ -76,6 +79,9 @@ function Login({ onAuth }) {
                     </button>
                 </form>
                 {error && <p className="auth-error">{error}</p>}
+                <p className="auth-switch">
+                    <Link to="/forgot-password">Forgot password?</Link>
+                </p>
                 <p className="auth-switch">
                     No account? <Link to="/register">Register</Link>
                 </p>

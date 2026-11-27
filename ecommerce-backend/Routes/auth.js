@@ -5,7 +5,7 @@ const crypto = require('crypto');
 const rateLimit = require('express-rate-limit');
 const User = require('../models/User');
 const auth = require('../middleware/auth');
-const { sendVerificationEmail } = require('../utils/mailer');
+const { sendVerificationEmail, sendPasswordResetEmail } = require('../utils/mailer');
 
 async function verifyTurnstile(token, ip) {
     if (typeof token !== 'string' || !token || token.length > 2048) return false;
@@ -63,9 +63,18 @@ function codesMatch(a, b) {
     return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
-// Creates a fresh 6-digit code, stores only its hash, and emails the code
+function newCode() {
+    return String(crypto.randomInt(100000, 1000000));
+}
+
+// The name used in emails: first name if we have it, otherwise the first word of the full name
+function greetingName(user) {
+    return user.firstName || String(user.name).split(' ')[0];
+}
+
+// Email verification: stores only a hash of the code, then emails the code
 async function issueCode(user) {
-    const code = String(crypto.randomInt(100000, 1000000));
+    const code = newCode();
     await User.updateOne(
         { _id: user._id },
         {
@@ -77,7 +86,24 @@ async function issueCode(user) {
             },
         }
     );
-    await sendVerificationEmail(user.email, user.name, code);
+    await sendVerificationEmail(user.email, greetingName(user), code);
+}
+
+// Password reset: same idea, stored in separate fields, with its own hash prefix
+async function issueResetCode(user) {
+    const code = newCode();
+    await User.updateOne(
+        { _id: user._id },
+        {
+            $set: {
+                resetCodeHash: hashCode(`reset:${code}`, user._id),
+                resetCodeExpires: new Date(Date.now() + CODE_LIFETIME_MS),
+                resetAttempts: 0,
+                resetLastSent: new Date(),
+            },
+        }
+    );
+    await sendPasswordResetEmail(user.email, greetingName(user), code);
 }
 
 router.post('/register', async (req, res) => {
@@ -85,23 +111,29 @@ router.post('/register', async (req, res) => {
         if (!(await verifyTurnstile(req.body && req.body.turnstileToken, req.ip))) {
             return res.status(400).json({ message: 'Human check failed. Please try again.' });
         }
-        const { name, email, password } = req.body || {};
+        const { firstName, surname, email, password } = req.body || {};
 
         if (
-            typeof name !== 'string' ||
+            typeof firstName !== 'string' ||
+            typeof surname !== 'string' ||
             typeof email !== 'string' ||
             typeof password !== 'string'
         ) {
-            return res.status(400).json({ message: 'Name, email and password are required' });
+            return res
+                .status(400)
+                .json({ message: 'First name, surname, email and password are required' });
         }
 
-        const cleanName = name.trim();
+        const cleanFirst = firstName.trim().replace(/\s+/g, ' ');
+        const cleanSurname = surname.trim().replace(/\s+/g, ' ');
         const cleanEmail = email.trim().toLowerCase();
 
-        if (!cleanName || !cleanEmail || !password) {
-            return res.status(400).json({ message: 'Name, email and password are required' });
+        if (!cleanFirst || !cleanSurname || !cleanEmail || !password) {
+            return res
+                .status(400)
+                .json({ message: 'First name, surname, email and password are required' });
         }
-        if (cleanName.length > 100) {
+        if (cleanFirst.length > 50 || cleanSurname.length > 50) {
             return res.status(400).json({ message: 'Name is too long' });
         }
         if (!EMAIL_PATTERN.test(cleanEmail)) {
@@ -110,6 +142,8 @@ router.post('/register', async (req, res) => {
         if (password.length < 8 || password.length > 72) {
             return res.status(400).json({ message: 'Password must be 8 to 72 characters' });
         }
+
+        const cleanName = `${cleanFirst} ${cleanSurname}`;
 
         const existing = await User.findOne({ email: cleanEmail });
         if (existing && existing.emailVerified) {
@@ -124,13 +158,23 @@ router.post('/register', async (req, res) => {
             // An earlier sign-up was never verified: let them start again
             await User.updateOne(
                 { _id: existing._id },
-                { $set: { name: cleanName, password: hashed } }
+                {
+                    $set: {
+                        name: cleanName,
+                        firstName: cleanFirst,
+                        surname: cleanSurname,
+                        password: hashed,
+                    },
+                }
             );
             user = existing;
             user.name = cleanName;
+            user.firstName = cleanFirst;
         } else {
             user = await User.create({
                 name: cleanName,
+                firstName: cleanFirst,
+                surname: cleanSurname,
                 email: cleanEmail,
                 password: hashed,
                 emailVerified: false,
@@ -234,6 +278,88 @@ router.post('/resend-code', codeLimiter, async (req, res) => {
             return res.status(500).json({ message: 'Could not send the email. Try again soon.' });
         }
         res.json(generic);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+// Step 1 of a password reset: always answers the same way, so it never reveals who has an account
+router.post('/forgot-password', codeLimiter, async (req, res) => {
+    const { email } = req.body || {};
+    if (typeof email !== 'string' || !EMAIL_PATTERN.test(email.trim())) {
+        return res.status(400).json({ message: 'Enter a valid email address' });
+    }
+    res.json({ message: 'If an account exists for that email, we sent a reset code.' });
+
+    // The work happens after replying, so response time doesn't give anything away either
+    try {
+        const user = await User.findOne({ email: email.trim().toLowerCase() }).select(
+            '+resetLastSent'
+        );
+        if (!user) return;
+        if (user.resetLastSent && Date.now() - user.resetLastSent.getTime() < RESEND_COOLDOWN_MS) {
+            return;
+        }
+        await issueResetCode(user);
+    } catch (err) {
+        console.error('Forgot-password error:', err.message);
+    }
+});
+
+// Step 2: the code plus a new password
+router.post('/reset-password', codeLimiter, async (req, res) => {
+    try {
+        const { email, code, newPassword } = req.body || {};
+        if (
+            typeof email !== 'string' ||
+            typeof code !== 'string' ||
+            typeof newPassword !== 'string'
+        ) {
+            return res.status(400).json({ message: 'Email, code and new password are required' });
+        }
+        const cleanCode = code.trim();
+        if (!/^\d{6}$/.test(cleanCode)) {
+            return res.status(400).json({ message: 'Enter the 6-digit code' });
+        }
+        // Checked before the code, so a too-short password doesn't use up an attempt
+        if (newPassword.length < 8 || newPassword.length > 72) {
+            return res.status(400).json({ message: 'Password must be 8 to 72 characters' });
+        }
+
+        const user = await User.findOne({ email: email.trim().toLowerCase() }).select(
+            '+resetCodeHash +resetCodeExpires +resetAttempts'
+        );
+        const invalid = { message: 'That code is invalid or has expired. Request a new one.' };
+
+        if (!user || !user.resetCodeHash || !user.resetCodeExpires) {
+            return res.status(400).json(invalid);
+        }
+        if (user.resetCodeExpires.getTime() < Date.now()) {
+            return res.status(400).json(invalid);
+        }
+        if (user.resetAttempts >= MAX_CODE_ATTEMPTS) {
+            return res
+                .status(429)
+                .json({ message: 'Too many wrong attempts. Request a new code.' });
+        }
+
+        if (!codesMatch(hashCode(`reset:${cleanCode}`, user._id), user.resetCodeHash)) {
+            await User.updateOne({ _id: user._id }, { $inc: { resetAttempts: 1 } });
+            return res.status(400).json({ message: 'Wrong code. Please check and try again.' });
+        }
+
+        const hashed = await bcrypt.hash(newPassword, 10);
+        await User.updateOne(
+            { _id: user._id },
+            {
+                // Receiving the code at this address also proves the email is theirs
+                $set: { password: hashed, emailVerified: true },
+                $unset: { resetCodeHash: '', resetCodeExpires: '', resetLastSent: '' },
+            }
+        );
+
+        res.json({ message: 'Password updated. You can log in now.' });
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: 'Server error' });

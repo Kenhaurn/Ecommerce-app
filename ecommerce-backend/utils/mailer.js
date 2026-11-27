@@ -15,23 +15,49 @@ function getTransporter() {
     return transporter;
 }
 
-async function sendVerificationEmail(to, name, code) {
+function safeName(name) {
+    return String(name).replace(/[<>&]/g, '');
+}
+
+async function sendCodeEmail({ to, name, code, subject, intro, ignoreNote }) {
     await getTransporter().sendMail({
         from: `"My Store" <${process.env.EMAIL_USER}>`,
         to,
-        subject: `Your My Store verification code: ${code}`,
+        subject,
         text:
-            `Hi ${name},\n\n` +
-            `Your verification code is ${code}.\n` +
-            `It expires in 10 minutes. If you did not create an account, ignore this email.\n`,
+            `Hi ${safeName(name)},\n\n` +
+            `${intro} ${code}.\n` +
+            `It expires in 10 minutes. ${ignoreNote}\n`,
         html:
             `<div style="font-family:Arial,sans-serif;max-width:420px">` +
-            `<p>Hi ${String(name).replace(/[<>&]/g, '')},</p>` +
-            `<p>Your verification code is:</p>` +
+            `<p>Hi ${safeName(name)},</p>` +
+            `<p>${intro}</p>` +
             `<p style="font-size:32px;letter-spacing:8px;font-weight:bold">${code}</p>` +
-            `<p>It expires in 10 minutes. If you did not create an account, ignore this email.</p>` +
+            `<p>It expires in 10 minutes. ${ignoreNote}</p>` +
             `</div>`,
     });
 }
 
-module.exports = { sendVerificationEmail };
+function sendVerificationEmail(to, name, code) {
+    return sendCodeEmail({
+        to,
+        name,
+        code,
+        subject: `Your My Store verification code: ${code}`,
+        intro: 'Your verification code is:',
+        ignoreNote: 'If you did not create an account, ignore this email.',
+    });
+}
+
+function sendPasswordResetEmail(to, name, code) {
+    return sendCodeEmail({
+        to,
+        name,
+        code,
+        subject: `Your My Store password reset code: ${code}`,
+        intro: 'Your password reset code is:',
+        ignoreNote: 'If you did not ask to reset your password, ignore this email and your password stays the same.',
+    });
+}
+
+module.exports = { sendVerificationEmail, sendPasswordResetEmail };

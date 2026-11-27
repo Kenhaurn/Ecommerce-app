@@ -1354,3 +1354,52 @@ input[type="checkbox"] {
 .menu-panel {
   animation: none;
 }
+
+/* Framer Motion handles these now */
+.container {
+  position: relative;
+}
+
+.product-card {
+  animation: none;
+  transition: box-shadow 0.25s ease;
+}
+
+.product-card:hover {
+  transform: none;
+}
+
+.cart-list li {
+  animation: none;
+}
+
+.thumb-link {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+}
+
+.name-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+@media (max-width: 420px) {
+  .name-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.auth-notice {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  text-align: center;
+  background: rgba(22, 163, 74, 0.1);
+  border: 1px solid rgba(22, 163, 74, 0.3);
+  color: #4ade80;
+}

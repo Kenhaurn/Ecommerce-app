@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Routes, Route, Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { ToastProvider } from './components/Toast';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
+import { ToastProvider } from './components/Toast';
 import Home from './pages/Home';
 import Landing from './pages/Landing';
 import About from './pages/About';
@@ -14,6 +14,8 @@ import PaymentCallback from './pages/PaymentCallback';
 import AdminProducts from './pages/AdminProducts';
 import AdminOrders from './pages/AdminOrders';
 import VerifyEmail from './pages/VerifyEmail';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
 
 
 // Reads the saved cart. Also merges old-style carts where the same product was added as separate lines.
@@ -103,6 +105,7 @@ function App() {
     setUser(null);
     navigate('/', { replace: true });
   }
+
   // Returns false when the cart already holds all the stock, so the page can tell the shopper
   function addToCart(product) {
     const stock = product.stock ?? 0;
@@ -242,15 +245,15 @@ function App() {
           </header>
 
           <main className="container">
-            <AnimatePresence mode="wait" initial={false}>
+            <AnimatePresence mode="popLayout" initial={false}>
               <motion.div
                 key={location.pathname}
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.22, ease: 'easeOut' }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.25 }}
               >
-                <Routes>
+                <Routes location={location}>
                   <Route
                     path="/"
                     element={user ? <Navigate to="/shop" replace /> : <Landing />}
@@ -274,6 +277,8 @@ function App() {
                   <Route path="/login" element={<Login onAuth={handleAuth} />} />
                   <Route path="/register" element={<Register onAuth={handleAuth} />} />
                   <Route path="/verify" element={<VerifyEmail onAuth={handleAuth} />} />
+                  <Route path="/forgot-password" element={<ForgotPassword />} />
+                  <Route path="/reset-password" element={<ResetPassword />} />
                   <Route path="/orders" element={<Orders user={user} />} />
                   <Route path="/payment/callback" element={<PaymentCallback />} />
                   <Route path="/admin/products" element={<AdminProducts user={user} />} />

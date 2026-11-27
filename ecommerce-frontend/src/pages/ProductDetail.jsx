@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useLocation, Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { API_URL } from '../config';
 import { useToast } from '../components/Toast';
 
@@ -12,13 +13,20 @@ function tileColor(name) {
 function ProductDetail({ onAdd }) {
     const toast = useToast();
     const { id } = useParams();
-    const [product, setProduct] = useState(null);
-    const [loading, setLoading] = useState(true);
+    const location = useLocation();
+
+    // If we arrived from a product card, show its details immediately while the full record loads
+    const preview =
+        location.state && location.state.product && String(location.state.product.id) === String(id)
+            ? location.state.product
+            : null;
+
+    const [product, setProduct] = useState(preview);
+    const [loading, setLoading] = useState(!preview);
     const [added, setAdded] = useState(false);
 
     useEffect(() => {
         let ignore = false;
-        setLoading(true);
 
         fetch(`${API_URL}/api/products/${id}`)
             .then(res => {
@@ -75,22 +83,35 @@ function ProductDetail({ onAdd }) {
         <div>
             <Link to="/shop" className="back-link">← Back to products</Link>
             <div className="card detail-card">
-                <div className="detail-thumb" style={{ background: tileColor(product.name) }}>
+                <motion.div
+                    layoutId={`thumb-${product.id || id}`}
+                    className="detail-thumb"
+                    style={{ background: tileColor(product.name), borderRadius: 18 }}
+                >
                     {product.image ? (
                         <img src={product.image} alt={product.name} />
                     ) : (
                         product.name.charAt(0).toUpperCase()
                     )}
-                </div>
-                <div className="detail-info">
+                </motion.div>
+                <motion.div
+                    className="detail-info"
+                    initial={{ opacity: 0, x: 24 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ type: 'spring', stiffness: 260, damping: 26, delay: 0.1 }}
+                >
                     <h2>{product.name}</h2>
                     <p className="price">₦{Number(product.price).toLocaleString()}</p>
                     <span className={`stock-tag ${tag.cls}`}>{tag.text}</span>
                     <p className="desc">{product.description}</p>
-                    <button onClick={handleAdd} disabled={count < 1}>
+                    <motion.button
+                        whileTap={{ scale: 0.94 }}
+                        onClick={handleAdd}
+                        disabled={count < 1}
+                    >
                         {count < 1 ? 'Out of stock' : added ? '✓ Added' : 'Add to cart'}
-                    </button>
-                </div>
+                    </motion.button>
+                </motion.div>
             </div>
         </div>
     );

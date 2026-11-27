@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { useToast } from './Toast';
 
 function tileColor(name) {
@@ -20,6 +21,9 @@ function ProductCard({ id, name, price, stock, image, index = 0, onAdd }) {
     const count = stock ?? 0;
     const info = stockInfo(count);
 
+    // Handed to the detail page so it can show the product instantly
+    const preview = { id, name, price, stock, image };
+
     function handleAdd() {
         const ok = onAdd();
         if (ok === false) {
@@ -29,39 +33,53 @@ function ProductCard({ id, name, price, stock, image, index = 0, onAdd }) {
         setAdded(true);
         setTimeout(() => setAdded(false), 1200);
     }
-    
+
     return (
-        <div className="product-card" style={{ '--i': index }}>
-            <Link
-                to={`/product/${id}`}
+        <motion.div
+            className="product-card"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            whileHover={{ y: -8 }}
+            transition={{
+                opacity: { duration: 0.4, delay: index * 0.07 },
+                y: { type: 'spring', stiffness: 300, damping: 22, delay: index * 0.07 },
+            }}
+        >
+            <motion.div
+                layoutId={`thumb-${id}`}
                 className="product-thumb"
-                style={{ background: tileColor(name) }}
+                style={{ background: tileColor(name), borderRadius: 0 }}
             >
-                {image ? (
-                    <img src={image} alt={name} loading="lazy" />
-                ) : (
-                    <span>{name.charAt(0).toUpperCase()}</span>
-                )}
-            </Link>
+                <Link to={`/product/${id}`} state={{ product: preview }} className="thumb-link">
+                    {image ? (
+                        <img src={image} alt={name} loading="lazy" />
+                    ) : (
+                        <span>{name.charAt(0).toUpperCase()}</span>
+                    )}
+                </Link>
+            </motion.div>
             <div className="product-body">
-                <h3><Link to={`/product/${id}`}>{name}</Link></h3>
+                <h3>
+                    <Link to={`/product/${id}`} state={{ product: preview }}>{name}</Link>
+                </h3>
                 <p className="price">₦{Number(price).toLocaleString()}</p>
                 <div className="product-footer">
                     <span className={`stock-tag ${info.cls}`}>{info.text}</span>
                     {onAdd ? (
-                        <button
+                        <motion.button
+                            whileTap={{ scale: 0.88 }}
                             className={`btn-small ${added ? 'added' : ''}`}
                             onClick={handleAdd}
                             disabled={count < 1}
                         >
                             {count < 1 ? 'Out of stock' : added ? '✓ Added' : 'Add to cart'}
-                        </button>
+                        </motion.button>
                     ) : (
-                        <Link to={`/product/${id}`} className="btn btn-small">View</Link>
+                        <Link to={`/product/${id}`} state={{ product: preview }} className="btn btn-small">View</Link>
                     )}
                 </div>
             </div>
-        </div>
+        </motion.div>
     );
 }
 

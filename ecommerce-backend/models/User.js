@@ -19,6 +19,11 @@ const userSchema = new mongoose.Schema(
         verifyCodeExpires: { type: Date, select: false },
         verifyAttempts: { type: Number, default: 0, select: false },
         verifyLastSent: { type: Date, select: false },
+
+        resetCodeHash: { type: String, select: false },
+        resetCodeExpires: { type: Date, select: false },
+        resetAttempts: { type: Number, default: 0, select: false },
+        resetLastSent: { type: Date, select: false },
     },
     { timestamps: true }
 );
@@ -33,6 +38,10 @@ userSchema.set('toJSON', {
         delete ret.verifyCodeExpires;
         delete ret.verifyAttempts;
         delete ret.verifyLastSent;
+        delete ret.resetCodeHash;
+        delete ret.resetCodeExpires;
+        delete ret.resetAttempts;
+        delete ret.resetLastSent;
     },
 });
 
