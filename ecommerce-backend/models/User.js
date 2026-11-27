@@ -13,6 +13,12 @@ const userSchema = new mongoose.Schema(
         },
         password: { type: String, required: true, select: false },
         role: { type: String, enum: ['customer', 'admin'], default: 'customer' },
+
+        emailVerified: { type: Boolean, default: false },
+        verifyCodeHash: { type: String, select: false },
+        verifyCodeExpires: { type: Date, select: false },
+        verifyAttempts: { type: Number, default: 0, select: false },
+        verifyLastSent: { type: Date, select: false },
     },
     { timestamps: true }
 );
@@ -23,6 +29,10 @@ userSchema.set('toJSON', {
         ret.id = ret._id;
         delete ret._id;
         delete ret.password;
+        delete ret.verifyCodeHash;
+        delete ret.verifyCodeExpires;
+        delete ret.verifyAttempts;
+        delete ret.verifyLastSent;
     },
 });
 

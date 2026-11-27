@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
-import { Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
+import { Routes, Route, Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ToastProvider } from './components/Toast';
+import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
 import Home from './pages/Home';
 import Landing from './pages/Landing';
 import About from './pages/About';
@@ -12,6 +13,7 @@ import Orders from './pages/Orders';
 import PaymentCallback from './pages/PaymentCallback';
 import AdminProducts from './pages/AdminProducts';
 import AdminOrders from './pages/AdminOrders';
+import VerifyEmail from './pages/VerifyEmail';
 
 
 // Reads the saved cart. Also merges old-style carts where the same product was added as separate lines.
@@ -45,6 +47,7 @@ function loadCart() {
 
 function App() {
   const location = useLocation();
+  const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
 
@@ -98,10 +101,10 @@ function App() {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     setUser(null);
+    navigate('/', { replace: true });
   }
-
-    // Returns false when the cart already holds all the stock, so the page can tell the shopper
-function addToCart(product) {
+  // Returns false when the cart already holds all the stock, so the page can tell the shopper
+  function addToCart(product) {
     const stock = product.stock ?? 0;
     const existing = cart.find(item => item.id === product.id);
     if ((existing ? existing.quantity : 0) >= stock) return false;
@@ -129,7 +132,7 @@ function addToCart(product) {
     return true;
   }
 
-function changeQuantity(id, delta) {
+  function changeQuantity(id, delta) {
     setCart(prev =>
       prev.flatMap(item => {
         if (item.id !== id) return [item];
@@ -144,7 +147,7 @@ function changeQuantity(id, delta) {
     setCart(prev => prev.filter(item => item.id !== id));
   }
 
-function clearCart() {
+  function clearCart() {
     setCart([]);
   }
 
@@ -152,115 +155,136 @@ function clearCart() {
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
-    <ToastProvider>
-    <div>
-            <header className="site-header">
-        <div className="header-inner">
-          <div className="brand-group">
-            <Link to={user ? '/shop' : '/'} className="brand">My Store</Link>
-            {user && user.role === 'admin' && <span className="admin-badge">Admin</span>}
-          </div>
+    <MotionConfig reducedMotion="user">
+      <ToastProvider>
+        <div>
+          <header className="site-header">
+            <div className="header-inner">
+              <div className="brand-group">
+                <Link to={user ? '/shop' : '/'} className="brand">My Store</Link>
+                {user && user.role === 'admin' && <span className="admin-badge">Admin</span>}
+              </div>
 
-          <div className="header-right" ref={menuRef}>
-            <button
-              type="button"
-              className="menu-button"
-              onClick={() => setMenuOpen(open => !open)}
-              aria-label="Menu"
-              aria-expanded={menuOpen}
-            >
-              {menuOpen ? (
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                </svg>
-              ) : (
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                  <line x1="4" y1="7" x2="20" y2="7" />
-                  <line x1="4" y1="12" x2="20" y2="12" />
-                  <line x1="4" y1="17" x2="20" y2="17" />
-                </svg>
-              )}
-              {!onLanding && cartCount > 0 && <span className="cart-pill menu-pill">{cartCount}</span>}
-            </button>
+              <div className="header-right" ref={menuRef}>
+                <button
+                  type="button"
+                  className="menu-button"
+                  onClick={() => setMenuOpen(open => !open)}
+                  aria-label="Menu"
+                  aria-expanded={menuOpen}
+                >
+                  {menuOpen ? (
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                      <line x1="6" y1="6" x2="18" y2="18" />
+                      <line x1="18" y1="6" x2="6" y2="18" />
+                    </svg>
+                  ) : (
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                      <line x1="4" y1="7" x2="20" y2="7" />
+                      <line x1="4" y1="12" x2="20" y2="12" />
+                      <line x1="4" y1="17" x2="20" y2="17" />
+                    </svg>
+                  )}
+                  {!onLanding && cartCount > 0 && <span className="cart-pill menu-pill">{cartCount}</span>}
+                </button>
 
-            {menuOpen && (
-              <nav className="menu-panel">
-                {user && <div className="menu-user">Hi, {user.name}</div>}
-
-                {!user && <Link to="/" className="menu-link">Home</Link>}
-                <Link to="/shop" className="menu-link">Shop</Link>
-                <Link to="/about" className="menu-link">About</Link>
-                {!onLanding && (
-                  <Link to="/cart" className="menu-link">
-                    Cart{cartCount > 0 && <span className="cart-pill" style={{ marginLeft: '8px' }}>{cartCount}</span>}
-                  </Link>
-                )}
-
-                {user ? (
-                  <>
-                    <Link to="/orders" className="menu-link">My Orders</Link>
-                    {user.role === 'admin' && (
-                      <>
-                        <Link to="/admin/products" className="menu-link">Manage Products</Link>
-                        <Link to="/admin/orders" className="menu-link">Manage Orders</Link>
-                      </>
-                    )}
-                    <button
-                      type="button"
-                      className="menu-link menu-link-button"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        logout();
-                      }}
+                <AnimatePresence>
+                  {menuOpen && (
+                    <motion.nav
+                      className="menu-panel"
+                      initial={{ opacity: 0, y: -8, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -8, scale: 0.96 }}
+                      transition={{ type: 'spring', stiffness: 420, damping: 30 }}
                     >
-                      Logout
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <Link to="/login" className="menu-link">Login</Link>
-                    <Link to="/register" className="menu-link">Register</Link>
-                  </>
-                )}
-              </nav>
-            )}
-          </div>
-        </div>
-      </header>
+                      {user && <div className="menu-user">Hi, {user.name}</div>}
 
-      <main className="container">
-        <Routes>
-          <Route
-            path="/"
-            element={user ? <Navigate to="/shop" replace /> : <Landing />}
-          />
-          <Route path="/shop" element={<Home onAdd={addToCart} />} />
-          <Route path="/about" element={<About user={user} />} />
-          <Route path="/product/:id" element={<ProductDetail onAdd={addToCart} />} />
-          <Route
-            path="/cart"
-            element={
-              <Cart
-                cart={cart}
-                onRemove={removeFromCart}
-                onChangeQty={changeQuantity}
-                total={total}
-                user={user}
-                onOrderPlaced={clearCart}
-              />
-            }
-          />
-          <Route path="/login" element={<Login onAuth={handleAuth} />} />
-          <Route path="/register" element={<Register onAuth={handleAuth} />} />
-          <Route path="/orders" element={<Orders user={user} />} />
-          <Route path="/payment/callback" element={<PaymentCallback />} />
-          <Route path="/admin/products" element={<AdminProducts user={user} />} />
-          <Route path="/admin/orders" element={<AdminOrders user={user} />} />
-        </Routes>
-      </main>
-    </div>
-  </ToastProvider>
+                      {!user && <Link to="/" className="menu-link">Home</Link>}
+                      <Link to="/shop" className="menu-link">Shop</Link>
+                      <Link to="/about" className="menu-link">About</Link>
+                      {!onLanding && (
+                        <Link to="/cart" className="menu-link">
+                          Cart{cartCount > 0 && <span className="cart-pill" style={{ marginLeft: '8px' }}>{cartCount}</span>}
+                        </Link>
+                      )}
+
+                      {user ? (
+                        <>
+                          <Link to="/orders" className="menu-link">My Orders</Link>
+                          {user.role === 'admin' && (
+                            <>
+                              <Link to="/admin/products" className="menu-link">Manage Products</Link>
+                              <Link to="/admin/orders" className="menu-link">Manage Orders</Link>
+                            </>
+                          )}
+                          <button
+                            type="button"
+                            className="menu-link menu-link-button"
+                            onClick={() => {
+                              setMenuOpen(false);
+                              logout();
+                            }}
+                          >
+                            Logout
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <Link to="/login" className="menu-link">Login</Link>
+                          <Link to="/register" className="menu-link">Register</Link>
+                        </>
+                      )}
+                    </motion.nav>
+                  )}
+                </AnimatePresence>
+              </div>
+            </div>
+          </header>
+
+          <main className="container">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={location.pathname}
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.22, ease: 'easeOut' }}
+              >
+                <Routes>
+                  <Route
+                    path="/"
+                    element={user ? <Navigate to="/shop" replace /> : <Landing />}
+                  />
+                  <Route path="/shop" element={<Home onAdd={addToCart} />} />
+                  <Route path="/about" element={<About user={user} />} />
+                  <Route path="/product/:id" element={<ProductDetail onAdd={addToCart} />} />
+                  <Route
+                    path="/cart"
+                    element={
+                      <Cart
+                        cart={cart}
+                        onRemove={removeFromCart}
+                        onChangeQty={changeQuantity}
+                        total={total}
+                        user={user}
+                        onOrderPlaced={clearCart}
+                      />
+                    }
+                  />
+                  <Route path="/login" element={<Login onAuth={handleAuth} />} />
+                  <Route path="/register" element={<Register onAuth={handleAuth} />} />
+                  <Route path="/verify" element={<VerifyEmail onAuth={handleAuth} />} />
+                  <Route path="/orders" element={<Orders user={user} />} />
+                  <Route path="/payment/callback" element={<PaymentCallback />} />
+                  <Route path="/admin/products" element={<AdminProducts user={user} />} />
+                  <Route path="/admin/orders" element={<AdminOrders user={user} />} />
+                </Routes>
+              </motion.div>
+            </AnimatePresence>
+          </main>
+        </div>
+      </ToastProvider>
+    </MotionConfig>
   );
 }
 

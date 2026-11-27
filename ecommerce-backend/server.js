@@ -10,6 +10,8 @@ const required = [
     'CLOUDINARY_API_SECRET',
     'CLOUDINARY_API_SECRET',
     'TURNSTILE_SECRET_KEY',
+    'EMAIL_USER',
+    'EMAIL_PASS'
 ];
 for (const name of required) {
     if (!process.env[name]) {

@@ -20,6 +20,23 @@ function Login({ onAuth }) {
                 body: JSON.stringify({ email: email.trim(), password }),
             });
             const data = await res.json().catch(() => ({}));
+
+            if (res.status === 403 && data.needsVerification) {
+                // Account exists but the email was never confirmed: send a fresh code
+                const target = data.email || email.trim();
+                try {
+                    await fetch(`${API_URL}/api/auth/resend-code`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ email: target }),
+                    });
+                } catch {
+                    // The verify page has its own resend button
+                }
+                navigate('/verify', { state: { email: target } });
+                return;
+            }
+
             if (!res.ok) {
                 setError(data.message || 'Login failed. Please try again.');
                 return;

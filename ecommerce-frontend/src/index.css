@@ -1345,3 +1345,12 @@ input[type="checkbox"] {
   text-align: center;
   margin: 16px 0 0;
 }
+
+/* Framer Motion now handles these */
+.container {
+  animation: none;
+}
+
+.menu-panel {
+  animation: none;
+}

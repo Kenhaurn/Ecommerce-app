@@ -52,8 +52,7 @@ function Register({ onAuth }) {
                 setCheckKey(k => k + 1);
                 return;
             }
-            onAuth(data);
-            navigate('/shop');
+            navigate('/verify', { state: { email: data.email || email.trim() } });
         } catch {
             setError('Could not reach the server.');
             setTurnstileToken('');
