@@ -4,6 +4,7 @@ const Product = require('../models/Product');
 const Order = require('../models/Order');
 const User = require('../models/User');
 const auth = require('../middleware/auth');
+const { sendOrderConfirmationEmail } = require('../utils/mailer');
 
 const router = express.Router();
 
@@ -46,11 +47,30 @@ function paymentMatches(data, order) {
     );
 }
 
+// Emails the customer once. The flag is claimed first, so two paths firing together can't both send.
+async function sendConfirmation(orderId) {
+    const order = await Order.findOneAndUpdate(
+        { _id: orderId, status: 'paid', stockIssue: { $ne: true }, confirmationSent: { $ne: true } },
+        { confirmationSent: true },
+        { paidAt: Date },
+        { returnDocument: 'after' }
+    );
+    if (!order) return;
+
+    const user = await User.findById(order.user);
+    if (!user) return;
+    await sendOrderConfirmationEmail(
+        user.email,
+        user.firstName || String(user.name).split(' ')[0],
+        order
+    );
+}
+
 async function markPaid(order) {
     // Only one caller can flip pending -> paid, so stock is reduced once.
     const claimed = await Order.findOneAndUpdate(
         { _id: order._id, status: 'pending' },
-        { status: 'paid' }
+        { status: 'paid', paidAt: new Date() }
     );
     if (!claimed) {
         const fresh = await Order.findById(order._id);
@@ -68,6 +88,11 @@ async function markPaid(order) {
 
     if (stockIssue) {
         await Order.updateOne({ _id: order._id }, { stockIssue: true });
+    } else {
+        // In the background: an email problem must never affect the payment itself
+        sendConfirmation(order._id).catch(err =>
+            console.error('Order confirmation email failed:', err.message)
+        );
     }
     return true;
 }
@@ -167,10 +192,43 @@ router.post('/', auth, async (req, res) => {
 router.get('/mine', auth, async (req, res) => {
     try {
         const orders = await Order.find({ user: req.userId })
-            .select('-stockIssue -paidAfterCancel -paidAfterCancelRef -refunded')
-            .sort({ createdAt: -1 });
+        .select('-stockIssue -paidAfterCancel -paidAfterCancelRef -refunded -confirmationSent')
         res.json(orders);
     } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+// A printable receipt: the owner can open their own, an admin can open any paid order's
+router.get('/:id/receipt', auth, async (req, res) => {
+    try {
+        const viewer = await User.findById(req.userId);
+        if (!viewer) {
+            return res.status(401).json({ message: 'Please log in' });
+        }
+
+        const filter = { _id: req.params.id };
+        if (viewer.role !== 'admin') filter.user = req.userId;
+
+        const order = await Order.findOne(filter).populate('user', 'name email');
+        if (!order || order.status !== 'paid') {
+            return res.status(404).json({ message: 'Receipt not available for this order' });
+        }
+
+        res.json({
+            id: order._id,
+            number: String(order._id).slice(-8).toUpperCase(),
+            total: order.total,
+            items: order.items.map(i => ({ name: i.name, price: i.price, quantity: i.quantity })),
+            delivery: order.delivery,
+            paidAt: order.paidAt || order.createdAt,
+            customer: order.user ? { name: order.user.name, email: order.user.email } : null,
+        });
+    } catch (err) {
+        if (err.name === 'CastError') {
+            return res.status(404).json({ message: 'Receipt not available for this order' });
+        }
         console.error(err);
         res.status(500).json({ message: 'Server error' });
     }

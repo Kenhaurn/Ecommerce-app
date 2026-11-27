@@ -16,6 +16,7 @@ import AdminOrders from './pages/AdminOrders';
 import VerifyEmail from './pages/VerifyEmail';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
+import Receipt from './pages/Receipt';
 
 
 // Reads the saved cart. Also merges old-style carts where the same product was added as separate lines.
@@ -283,6 +284,7 @@ function App() {
                   <Route path="/payment/callback" element={<PaymentCallback />} />
                   <Route path="/admin/products" element={<AdminProducts user={user} />} />
                   <Route path="/admin/orders" element={<AdminOrders user={user} />} />
+                  <Route path="/receipt/:id" element={<Receipt />} />
                 </Routes>
               </motion.div>
             </AnimatePresence>

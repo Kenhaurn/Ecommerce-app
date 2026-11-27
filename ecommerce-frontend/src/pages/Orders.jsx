@@ -193,6 +193,13 @@ function Orders({ user }) {
                             </>
                         )}
                     </p>
+                    {order.status === 'paid' && (
+                        <div>
+                            <Link to={`/receipt/${order.id}`} className="btn btn-small btn-ghost">
+                                View receipt
+                            </Link>
+                        </div>
+                    )}
                     {order.status === 'pending' && (
                         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                             <button
